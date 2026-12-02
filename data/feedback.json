@@ -42,5 +42,38 @@
     "note": "",
     "message": "mera paisa do baar kat gaya, jaldi wapas karo",
     "time": "2026-12-03T00:07:26"
+  },
+  {
+    "ticket_id": "TKT-42C23F",
+    "reviewer": "lead@company.com",
+    "decision": "approve",
+    "agent_priority": "P2",
+    "final_priority": "P2",
+    "final_category": "General Inquiry",
+    "note": "",
+    "message": "mera paisa do baar kat gaya, jaldi wapas karo",
+    "time": "2026-12-03T00:13:35"
+  },
+  {
+    "ticket_id": "TKT-0F5046",
+    "reviewer": "lead@company.com",
+    "decision": "change",
+    "agent_priority": "P2",
+    "final_priority": "P1",
+    "final_category": "Billing",
+    "note": "double charge in Hindi",
+    "message": "mera paisa do baar kat gaya, jaldi wapas karo",
+    "time": "2026-12-03T00:13:35"
+  },
+  {
+    "ticket_id": "TKT-678275",
+    "reviewer": "lead@company.com",
+    "decision": "close",
+    "agent_priority": "P2",
+    "final_priority": null,
+    "final_category": null,
+    "note": "",
+    "message": "hmm",
+    "time": "2026-12-03T00:13:35"
   }
 ]

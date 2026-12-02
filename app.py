@@ -345,6 +345,11 @@ if not hasattr(hd, "review_inbox"):
     hd.review_inbox = []
 
 
+def find_ticket(ticket_id: str):
+    """Look up a ticket in the queue (works even with an older helpdesk.py)."""
+    return next((t for t in hd.tickets if t["ticket_id"] == ticket_id), None)
+
+
 def run_ticket(raw: str, channel: str) -> dict:
     """Run the agent; if it needs a human, email the review request to the team member."""
     t = process(raw, channel, hd)
@@ -365,7 +370,7 @@ def sync_email_replies() -> None:
     """Pick up decisions the reviewer made by clicking the links in the email."""
     for r in hd.review_inbox:
         d = SHARED.get(r["review_id"], {}).get("decision")
-        t = hd.get_ticket(r["ticket_id"])
+        t = find_ticket(r["ticket_id"])
         if r["status"] == "pending" and d and d.get("via") == "email" and t:
             st.session_state.last = resolve_review(r, t, hd, d["action"], d.get("priority"),
                                                    d.get("category"), d.get("note", ""))
@@ -647,7 +652,7 @@ with tab_queue, st.container(key="card_q2"):
 
 def render_review_card(r: dict) -> None:
     """One review email, with Approve / Change / Close actions."""
-    t = hd.get_ticket(r["ticket_id"])
+    t = find_ticket(r["ticket_id"])
     if t is None:
         return
     rid = r["review_id"]
