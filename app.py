@@ -8,8 +8,7 @@ import streamlit as st
 from agent.helpdesk import MockHelpdesk
 from agent.pipeline import process, CONFIG
 
-st.set_page_config(page_title="TriageAI - Ticket Priority Agent", layout="wide")
-
+st.set_page_config(page_title="TriageAI - Ticket Priority Agent", layout="wide", initial_sidebar_state="expanded")
 
 # =====================================================================
 # Helpers
