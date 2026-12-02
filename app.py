@@ -7,6 +7,8 @@ import streamlit as st
 
 from agent.helpdesk import MockHelpdesk
 from agent.pipeline import process, CONFIG
+from agent.review import request_review, resolve_review, CATEGORIES
+from agent.mailer import send_email, email_configured
 
 st.set_page_config(page_title="TriageAI - Ticket Priority Agent", layout="wide", initial_sidebar_state="expanded")
 
@@ -42,6 +44,7 @@ STATUS = {
     "assigned": ("assigned", "#f9fafb", "#374151"),
     "merged": ("merged", "#e5e7eb", "#4b5563"),
     "needs_human_review": ("human review", "#fce7f3", "#be185d"),
+    "closed": ("closed", "#f3f4f6", "#6b7280"),
 }
 
 
@@ -57,7 +60,7 @@ def status_pill(s) -> str:
 
 def sla_left(t: dict):
     """Returns (text, color, minutes_left) for the SLA countdown."""
-    if t.get("status") == "merged" or not t.get("due_by"):
+    if t.get("status") in ("merged", "closed") or not t.get("due_by"):
         return "—", "#9ca3af", None
     mins = (datetime.fromisoformat(t["due_by"]) - datetime.now()).total_seconds() / 60
     if mins < 0:
@@ -68,7 +71,8 @@ def sla_left(t: dict):
 
 def sorted_queue(tickets: list) -> list:
     order = {"P1": 1, "P2": 2, "P3": 3, "P4": 4}
-    return sorted(tickets, key=lambda t: (order.get(t.get("priority"), 9), t.get("due_by") or "9999"))
+    return sorted(tickets, key=lambda t: (t.get("status") == "closed", order.get(t.get("priority"), 9),
+                                          t.get("due_by") or "9999"))
 
 
 def fmt_reason(r: str) -> str:
@@ -214,8 +218,118 @@ button[data-testid="stBaseButton-secondary"] *, .stDownloadButton > button * {co
 .stTabs [role="tab"] * {color:inherit !important; font-size:15px !important; font-weight:600 !important;}
 .stTabs [role="tab"][aria-selected="true"] {color:#111827 !important; box-shadow: inset 0 -2px 0 #374151 !important;}
 .stTabs [data-baseweb="tab-highlight"] {background-color:#374151 !important;}
+.notice {margin-top:12px; background:#fdf2f8; border:1px solid #fbcfe8; color:#9d174d; border-radius:10px; padding:10px 14px; font-size:13.5px;}
+.notice.off {background:#f9fafb; border-color:#e5e7eb; color:#6b7280;}
+.notice.ok {background:#f0fdf4; border-color:#bbf7d0; color:#166534;}
+.chip.ok {background:#f0fdf4; border-color:#bbf7d0; color:#15803d; font-weight:600;}
+.rv-sub {font-size:15px; font-weight:700; color:#111827;}
+.rv-meta {font-size:13px; color:#6b7280; margin-top:4px;}
+.rv-msg {margin:12px 0; padding:12px 14px; background:#f9fafb; border-left:3px solid #9ca3af; border-radius:6px; font-family:Consolas, monospace; font-size:13.5px; color:#1f2937;}
+.st-key-card_rev_list, .st-key-card_rev_done {background:#f3f4f6; border:1px solid #e5e7eb; border-radius:16px; padding:22px 24px;}
+[data-testid="stTextInput"] input {background:#ffffff !important; color:#1f2937 !important; -webkit-text-fill-color:#1f2937 !important;}
+[data-testid="stTextInput"] div {background-color:#ffffff !important; border-color:#d1d5db !important;}
 </style>
 """)
+
+
+# =====================================================================
+# Email config (from Streamlit secrets) + shared review store
+# =====================================================================
+def load_mail_cfg() -> dict:
+    keys = ("SMTP_USER", "SMTP_PASSWORD", "SMTP_HOST", "SMTP_PORT", "APP_URL")
+    try:
+        return {k: st.secrets[k] for k in keys if k in st.secrets}
+    except Exception:  # no secrets file -> simulated inbox only
+        return {}
+
+
+MAIL_CFG = load_mail_cfg()
+APP_URL = str(MAIL_CFG.get("APP_URL", "http://localhost:8501")).rstrip("/")
+
+
+@st.cache_resource
+def shared_reviews() -> dict:
+    """Shared by every browser session on this server, so the reviewer who opens the
+    email link can record a decision that the support lead's session then picks up."""
+    return {}
+
+
+SHARED = shared_reviews()
+
+ACTION_LABEL = {"approve": "Approve", "change": "Change priority / category", "close": "Close (not a valid query)"}
+
+
+def email_review(r: dict) -> None:
+    """Send the review request as a real email with Approve / Change / Close links."""
+    SHARED[r["review_id"]] = {k: r.get(k) for k in ("token", "ticket_id", "to", "subject", "customer", "tier",
+                                                    "channel", "message", "agent_priority", "agent_reason")}
+    SHARED[r["review_id"]]["decision"] = None
+    link = f"{APP_URL}/?review={r['review_id']}&t={r['token']}&action="
+    btn = ("display:inline-block;padding:10px 18px;margin:4px 6px 4px 0;border-radius:8px;"
+           "text-decoration:none;font-weight:bold;font-family:Arial,sans-serif;font-size:14px;")
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;color:#1f2937;max-width:560px">
+      <h2 style="margin:0 0 6px">Ticket needs your review</h2>
+      <p style="color:#6b7280;margin:0 0 14px">{esc(r["ticket_id"])} · {esc(r["customer"])} · {esc(r.get("tier"))}</p>
+      <div style="background:#f3f4f6;border-left:4px solid #9ca3af;padding:12px 14px;font-family:Consolas,monospace">
+        {esc(r["message"]) or "(empty message)"}</div>
+      <p>The agent was not sure: <b>{esc(r["agent_reason"])}</b>. Suggested priority: <b>{esc(r["agent_priority"])}</b>.</p>
+      <p><b>Is this a real support request?</b></p>
+      <a href="{link}approve" style="{btn}background:#1f2937;color:#ffffff">Yes, approve {esc(r["agent_priority"])}</a>
+      <a href="{link}change" style="{btn}background:#ffffff;color:#374151;border:1px solid #d1d5db">Change priority</a>
+      <a href="{link}close" style="{btn}background:#ffffff;color:#b91c1c;border:1px solid #fecaca">No, not a valid query</a>
+      <p style="color:#9ca3af;font-size:12px;margin-top:18px">Sent by TriageAI · Support Ticket Priority Agent</p>
+    </div>"""
+    text = (f"Ticket {r['ticket_id']} from {r['customer']} needs review.\n\nMessage: {r['message']}\n\n"
+            f"Agent: {r['agent_reason']} (suggested {r['agent_priority']})\n\n"
+            f"Approve: {link}approve\nChange: {link}change\nClose: {link}close\n")
+    r["email_sent"], r["email_info"] = send_email(r["to"], r["subject"], text,
+                                                  " ".join(html_body.split()), MAIL_CFG)
+
+
+def reviewer_page() -> None:
+    """The page a reviewer lands on after clicking a link in the email."""
+    rid = st.query_params.get("review")
+    token = st.query_params.get("t")
+    action = st.query_params.get("action", "approve")
+    _, mid, _ = st.columns([1, 2, 1])
+    with mid:
+        html('<div class="logo"><div class="mark">T</div>TriageAI · Reviewer</div>')
+        entry = SHARED.get(rid)
+        if not entry or entry.get("token") != token:
+            html('<div class="empty">This review link is not valid any more (the app may have restarted). '
+                 'Please review the ticket in the app instead.</div>')
+            return
+        with st.container(key="card_rev_list"):
+            html(f"""
+            <div class="rv-sub">{esc(entry["subject"])}</div>
+            <div class="rv-meta">Customer {esc(entry["customer"])} · {esc(entry.get("tier"))} · {esc(entry["ticket_id"])}</div>
+            <div class="rv-msg">{esc(entry["message"]) or "(empty message)"}</div>
+            <div class="rv-meta">Agent: {fmt_reason(entry["agent_reason"])} · suggested {pill(entry["agent_priority"])}</div>
+            """)
+            if entry.get("decision"):
+                done = ACTION_LABEL.get(entry["decision"]["action"], entry["decision"]["action"])
+                html(f'<div class="notice ok">Decision recorded: <b>{esc(done)}</b>. '
+                     f'The support queue has been updated. You can close this page.</div>')
+                return
+            st.write("")
+            choice = st.segmented_control("Your decision", list(ACTION_LABEL), format_func=ACTION_LABEL.get,
+                                          default=action if action in ACTION_LABEL else "approve") or "approve"
+            pri, cat = None, None
+            if choice == "change":
+                c1, c2 = st.columns(2)
+                pri = c1.selectbox("Priority", ["P1", "P2", "P3", "P4"], index=1)
+                cat = c2.selectbox("Category", CATEGORIES)
+            note = st.text_input("Note for the team (optional)")
+            if st.button("Submit decision", type="primary", width="stretch"):
+                entry["decision"] = {"action": choice, "priority": pri, "category": cat,
+                                     "note": note, "via": "email"}
+                st.rerun()
+
+
+if st.query_params.get("review"):
+    reviewer_page()
+    st.stop()
 
 
 # =====================================================================
@@ -225,7 +339,39 @@ if "hd" not in st.session_state:
     st.session_state.hd = MockHelpdesk(path="data/queue.json")
     st.session_state.last = None
     st.session_state.csv_msg = ""
+st.session_state.setdefault("reviewer", "reviewer@company.com")
 hd = st.session_state.hd
+if not hasattr(hd, "review_inbox"):
+    hd.review_inbox = []
+
+
+def run_ticket(raw: str, channel: str) -> dict:
+    """Run the agent; if it needs a human, email the review request to the team member."""
+    t = process(raw, channel, hd)
+    if t["status"] == "needs_human_review":
+        review = request_review(t, hd, st.session_state.reviewer)
+        email_review(review)
+    return t
+
+
+def decide(r: dict, t: dict, action: str, priority=None, category=None, note="") -> None:
+    """Apply a review decision made inside the app, and close the email link too."""
+    st.session_state.last = resolve_review(r, t, hd, action, priority, category, note)
+    if r["review_id"] in SHARED:
+        SHARED[r["review_id"]]["decision"] = {"action": action, "via": "app"}
+
+
+def sync_email_replies() -> None:
+    """Pick up decisions the reviewer made by clicking the links in the email."""
+    for r in hd.review_inbox:
+        d = SHARED.get(r["review_id"], {}).get("decision")
+        t = hd.get_ticket(r["ticket_id"])
+        if r["status"] == "pending" and d and d.get("via") == "email" and t:
+            st.session_state.last = resolve_review(r, t, hd, d["action"], d.get("priority"),
+                                                   d.get("category"), d.get("note", ""))
+
+
+sync_email_replies()
 
 SAMPLES = pd.read_json("data/sample_tickets.json").to_dict("records")
 
@@ -240,7 +386,7 @@ with st.sidebar:
     if st.button("Run all 10 sample tickets", type="primary", width="stretch"):
         hd.reset()
         for s in SAMPLES:
-            st.session_state.last = process(s["raw"], s["channel"], hd)
+            st.session_state.last = run_ticket(s["raw"], s["channel"])
 
     with st.expander("Upload tickets (CSV)"):
         uploaded = st.file_uploader("CSV columns: email, tier, channel, timestamp, message",
@@ -254,7 +400,7 @@ with st.sidebar:
             for _, row in df_up.iterrows():
                 raw = (f"From: {val(row, 'email', '')}\nTier: {val(row, 'tier', 'Standard')}\n"
                        f"Time: {val(row, 'timestamp', '')}\nMessage: {val(row, 'message', '')}")
-                st.session_state.last = process(raw, val(row, "channel", "email"), hd)
+                st.session_state.last = run_ticket(raw, val(row, "channel", "email"))
             st.session_state.csv_msg = f"Processed {len(df_up)} tickets from CSV"
         if st.session_state.csv_msg:
             html(f'<div class="okmsg">{esc(st.session_state.csv_msg)}</div>')
@@ -263,6 +409,16 @@ with st.sidebar:
         hd.reset()
         st.session_state.last = None
         st.session_state.csv_msg = ""
+
+    html('<div class="side-h">Human reviewer</div>')
+    st.text_input("Team member email (gets review requests)", key="reviewer")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", st.session_state.reviewer or ""):
+        html('<div class="notice">Enter a valid email address.</div>')
+    if email_configured(MAIL_CFG):
+        html(f'<div class="notice ok">Real email ON · sending from {esc(MAIL_CFG["SMTP_USER"])}</div>')
+    else:
+        html('<div class="notice off">Real email OFF · review requests show in the Review inbox tab only. '
+             'Add SMTP secrets to send real emails.</div>')
 
     html('<div class="side-h">SLA targets</div>')
     html("".join(
@@ -318,7 +474,20 @@ def _chips(t: dict) -> str:
         chips.append('<span class="chip">Duplicate</span>')
     if t["status"] == "needs_human_review":
         chips.append('<span class="chip warn">Needs human review</span>')
+    if t["status"] == "closed":
+        chips.append('<span class="chip">Closed</span>')
+    if t.get("reviewed_by"):
+        chips.append(f'<span class="chip ok">Reviewed by {esc(t["reviewed_by"])}</span>')
     return "".join(chips)
+
+
+def _review_notice(t: dict) -> str:
+    if t["status"] == "needs_human_review" and t.get("reviewer"):
+        return (f'<div class="notice">Review request emailed to <b>{esc(t["reviewer"])}</b> '
+                f'— waiting in the <b>Review inbox</b> tab.</div>')
+    if t.get("reviewed_by"):
+        return f'<div class="notice ok">Human review completed by <b>{esc(t["reviewed_by"])}</b>.</div>'
+    return ""
 
 
 def _mood(sentiment: float) -> str:
@@ -378,6 +547,7 @@ def render_decision(t: dict) -> None:
     </div>
     <div class="lbl">Why this decision</div>
     <div class="steps">{steps}</div>
+    {_review_notice(t)}
     <div class="mail">
       <div class="hd"><span>To: {esc(t.get("customer_email"))}</span><span>Sent {sent}</span></div>
       <div class="bd">{esc(t.get("acknowledgement"))}</div>
@@ -427,8 +597,8 @@ def bar_chart(series: pd.Series, color: str) -> None:
 # =====================================================================
 # Tabs
 # =====================================================================
-tab_triage, tab_queue, tab_outbox, tab_analytics, tab_eval = st.tabs(
-    ["Triage", "Queue", "Outbox", "Analytics", "Evaluation"]
+tab_triage, tab_queue, tab_review, tab_outbox, tab_analytics, tab_eval = st.tabs(
+    ["Triage", "Queue", "Review inbox", "Outbox", "Analytics", "Evaluation"]
 )
 
 with tab_triage:
@@ -447,7 +617,7 @@ with tab_triage:
         ) or "email"
         raw = st.text_area("Raw ticket", default_raw, height=190, key=f"raw_{pick}")
         if st.button("Process ticket", type="primary", width="stretch"):
-            st.session_state.last = process(raw, channel, hd)
+            st.session_state.last = run_ticket(raw, channel)
 
     with right, st.container(key="card_out"):
         html('<div class="card-h">Agent decision</div>')
@@ -465,8 +635,8 @@ with tab_queue, st.container(key="card_q2"):
     html('<div class="card-h">All tickets <small>filter and export</small></div>')
     f1, f2 = st.columns(2)
     pf = f1.multiselect("Priority", ["P1", "P2", "P3", "P4"], default=["P1", "P2", "P3", "P4"])
-    sf = f2.multiselect("Status", ["assigned", "merged", "needs_human_review"],
-                        default=["assigned", "merged", "needs_human_review"])
+    sf = f2.multiselect("Status", ["assigned", "merged", "needs_human_review", "closed"],
+                        default=["assigned", "merged", "needs_human_review", "closed"])
     render_queue([t for t in hd.tickets if t.get("priority") in pf and t.get("status") in sf])
     if hd.tickets:
         st.write("")
@@ -474,6 +644,76 @@ with tab_queue, st.container(key="card_q2"):
                 "customer_email", "customer_tier", "timestamp", "due_by", "duplicate_of", "acknowledgement"]
         csv = pd.DataFrame(hd.tickets).reindex(columns=cols).to_csv(index=False)
         st.download_button("Download queue as CSV", csv, "ticket_queue.csv", "text/csv")
+
+def render_review_card(r: dict) -> None:
+    """One review email, with Approve / Change / Close actions."""
+    t = hd.get_ticket(r["ticket_id"])
+    if t is None:
+        return
+    rid = r["review_id"]
+    channel = "Email" if r.get("channel") == "email" else "Web form"
+    html(f"""
+    <div class="mail">
+      <div class="hd"><span>To: {esc(r["to"])} · From: TriageAI agent</span><span>{esc(r["sent_at"][11:16])}</span></div>
+      <div class="bd">
+        <div class="rv-sub">{esc(r["subject"])}</div>
+        <div class="rv-meta">Customer {esc(r["customer"])} · {esc(r.get("tier"))} · {channel} · {esc(r["ticket_id"])}</div>
+        <div class="rv-msg">{esc(r["message"]) or "(empty message)"}</div>
+        <div class="rv-meta">Agent: {fmt_reason(r["agent_reason"])} · suggested {pill(r["agent_priority"])}</div>
+        <div class="rv-meta">{"Emailed" if r.get("email_sent") else "Not emailed"}: {esc(r.get("email_info", ""))}</div>
+        <div class="rv-meta" style="margin-top:8px"><b>Is this a real support request that should go ahead as {esc(r["agent_priority"])}?</b></div>
+      </div>
+    </div>
+    """)
+    b1, b2 = st.columns(2)
+    if b1.button(f"Yes, approve {r['agent_priority']}", key=f"ok_{rid}", type="primary", width="stretch"):
+        decide(r, t, "approve")
+        st.rerun()
+    if b2.button("No, not a valid query (close)", key=f"close_{rid}", width="stretch"):
+        decide(r, t, "close")
+        st.rerun()
+    with st.expander("No, change priority / category"):
+        c1, c2 = st.columns(2)
+        new_p = c1.selectbox("Priority", ["P1", "P2", "P3", "P4"], index=1, key=f"p_{rid}")
+        new_c = c2.selectbox("Category", CATEGORIES, key=f"c_{rid}")
+        note = st.text_input("Note for the team (optional)", key=f"n_{rid}")
+        if st.button("Confirm change", key=f"chg_{rid}", width="stretch"):
+            decide(r, t, "change", new_p, new_c, note)
+            st.rerun()
+    st.write("")
+
+
+def render_done_reviews(done: list) -> None:
+    label = {"approve": "Approved", "change": "Changed", "close": "Closed"}
+    rows = "".join(
+        f'<tr><td class="mono">{esc(r["ticket_id"])}</td><td>{esc(r["to"])}</td>'
+        f'<td>{label.get(r["status"], r["status"])}</td>'
+        f'<td>{pill(r["final_priority"]) if r.get("final_priority") else "—"}</td>'
+        f'<td>{esc(r.get("final_category") or "—")}</td><td>{esc(r.get("note") or "")}</td></tr>'
+        for r in reversed(done))
+    html('<table class="qt"><tr><th>Ticket</th><th>Reviewer</th><th>Decision</th><th>Priority</th>'
+         '<th>Category</th><th>Note</th></tr>' + rows + '</table>')
+
+
+with tab_review:
+    pending = [r for r in hd.review_inbox if r["status"] == "pending"]
+    done = [r for r in hd.review_inbox if r["status"] != "pending"]
+    with st.container(key="card_rev_list"):
+        html(f'<div class="card-h">Review inbox <small>{len(pending)} waiting · requests go to '
+             f'{esc(st.session_state.reviewer)}</small></div>')
+        if pending:
+            st.button("Check for email replies", key="check_replies")
+        if not pending:
+            html('<div class="empty">No tickets waiting for review. Tickets the agent is unsure about '
+                 '(for example samples 9 and 10) will appear here.</div>')
+        for r in pending:
+            render_review_card(r)
+    if done:
+        st.write("")
+        with st.container(key="card_rev_done"):
+            html('<div class="card-h">Completed reviews</div>')
+            render_done_reviews(done)
+
 
 with tab_outbox:
     if not hd.outbox:
@@ -487,7 +727,7 @@ with tab_outbox:
         """)
 
 with tab_analytics:
-    active = [t for t in hd.tickets if t.get("status") != "merged"]
+    active = [t for t in hd.tickets if t.get("status") not in ("merged", "closed")]
     if not active:
         html('<div class="empty">Run some tickets to see analytics.</div>')
     else:
@@ -517,7 +757,7 @@ with tab_eval:
 # KPIs (rendered last, shown at the top)
 # =====================================================================
 tickets = hd.tickets
-open_t = [t for t in tickets if t.get("status") != "merged"]
+open_t = [t for t in tickets if t.get("status") not in ("merged", "closed")]
 p1 = sum(t.get("priority") == "P1" for t in open_t)
 at_risk = sum(1 for t in open_t if (m := sla_left(t)[2]) is not None and m < 15)
 dups = sum(t.get("status") == "merged" for t in tickets)
@@ -530,6 +770,20 @@ with kpi_slot:
       <div class="kpi"><div class="l"><span class="dot" style="background:#dc2626"></span>P1 critical</div><div class="v" style="color:#dc2626">{p1}</div><div class="s" style="color:#dc2626">respond in 30 min</div></div>
       <div class="kpi"><div class="l"><span class="dot" style="background:#ca8a04"></span>SLA at risk</div><div class="v" style="color:#ca8a04">{at_risk}</div><div class="s" style="color:#ca8a04">due in &lt; 15 min</div></div>
       <div class="kpi"><div class="l"><span class="dot" style="background:#6b7280"></span>Duplicates merged</div><div class="v" style="color:#4b5563">{dups}</div><div class="s" style="color:#6b7280">cross-channel</div></div>
-      <div class="kpi"><div class="l"><span class="dot" style="background:#ea580c"></span>Human review</div><div class="v" style="color:#ea580c">{human}</div><div class="s" style="color:#ea580c">low confidence</div></div>
+      <div class="kpi"><div class="l"><span class="dot" style="background:#ea580c"></span>Human review</div><div class="v" style="color:#ea580c">{human}</div><div class="s" style="color:#ea580c">awaiting reviewer</div></div>
     </div>
     """)
+
+
+# =====================================================================
+# Auto-check for email replies every 10 seconds while reviews are waiting
+# =====================================================================
+@st.fragment(run_every="10s")
+def reply_watcher() -> None:
+    waiting = [r["review_id"] for r in hd.review_inbox if r["status"] == "pending"]
+    if any((SHARED.get(i, {}).get("decision") or {}).get("via") == "email" for i in waiting):
+        st.rerun()
+
+
+if any(r["status"] == "pending" for r in hd.review_inbox):
+    reply_watcher()

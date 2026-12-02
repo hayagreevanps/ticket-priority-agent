@@ -10,7 +10,8 @@ class MockHelpdesk:
     def __init__(self, path: str = "data/queue.json", load_existing: bool = False):
         self.path = path
         self.tickets = []
-        self.outbox = []  # acknowledgement messages "sent" to customers
+        self.outbox = []        # acknowledgement messages "sent" to customers
+        self.review_inbox = []  # review requests "emailed" to team members
         if load_existing and os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 self.tickets = json.load(f)
@@ -18,6 +19,10 @@ class MockHelpdesk:
     # GET /api/v2/tickets
     def list_tickets(self) -> list:
         return self.tickets
+
+    # GET /api/v2/tickets/{id}
+    def get_ticket(self, ticket_id: str):
+        return next((t for t in self.tickets if t["ticket_id"] == ticket_id), None)
 
     # PUT /api/v2/tickets/{id}
     def create_or_update(self, ticket: dict) -> dict:
@@ -36,7 +41,7 @@ class MockHelpdesk:
         })
 
     def reset(self) -> None:
-        self.tickets, self.outbox = [], []
+        self.tickets, self.outbox, self.review_inbox = [], [], []
         self._save()
 
     def _save(self) -> None:
