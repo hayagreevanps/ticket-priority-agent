@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime, timedelta
 
 from .ingest import parse_raw_ticket
 from .analyzer import analyze
@@ -11,6 +12,8 @@ _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "config", "sla_conf
 with open(_CONFIG_PATH, encoding="utf-8") as f:
     CONFIG = json.load(f)
 
+HUMAN_REVIEW_MINS = 120
+
 
 def eta_text(mins: int) -> str:
     if mins < 60:
@@ -21,12 +24,15 @@ def eta_text(mins: int) -> str:
 
 def process(raw: str, channel: str, helpdesk) -> dict:
     """Full agent run: ingest -> analyze -> classify -> dedupe -> prioritize -> route -> act."""
+    now = datetime.now()
+
     # 1. INGEST
     t = parse_raw_ticket(raw, channel)
+    t["received_at"] = now.isoformat(timespec="seconds")
 
     # SAFETY NET A: empty or near-empty message
     if len(t["message"].strip()) < 5:
-        return _human_review(t, helpdesk, "Message too short to classify")
+        return _human_review(t, helpdesk, "Message too short to classify", now)
 
     # 2. ANALYZE
     signals = analyze(t["message"], CONFIG)
@@ -42,7 +48,10 @@ def process(raw: str, channel: str, helpdesk) -> dict:
             status="merged",
             duplicate_of=original["ticket_id"],
             priority=original.get("priority"),
+            priority_label=original.get("priority_label"),
             department=original.get("department"),
+            is_vip=original.get("is_vip", False),
+            due_by=original.get("due_by"),
             reasons=[f"Duplicate of {original['ticket_id']} "
                      f"(same customer, {original['channel']} -> {channel}, similarity {similarity})"],
             acknowledgement=(f"Hi, we have already received your request "
@@ -59,7 +68,7 @@ def process(raw: str, channel: str, helpdesk) -> dict:
 
     # SAFETY NET B: low confidence -> human, but never block a P1
     if confidence < CONFIG["min_confidence_for_auto_route"] and priority != "P1":
-        return _human_review(t, helpdesk, f"Low confidence ({confidence}) - unclear ticket", signals)
+        return _human_review(t, helpdesk, f"Low confidence ({confidence}) - unclear ticket", now, signals)
 
     # 6. ROUTE + 7. ACT
     sla = CONFIG["priorities"][priority]
@@ -74,6 +83,7 @@ def process(raw: str, channel: str, helpdesk) -> dict:
         signals=signals,
         reasons=reasons,
         sla_first_response_mins=sla["first_response_mins"],
+        due_by=(now + timedelta(minutes=sla["first_response_mins"])).isoformat(timespec="seconds"),
         status="assigned",
         acknowledgement=(f"Hi, thanks for contacting us. Your ticket {t['ticket_id']} has been "
                          f"logged as {sla['label']} priority ({priority}) and assigned to our "
@@ -85,7 +95,7 @@ def process(raw: str, channel: str, helpdesk) -> dict:
     return t
 
 
-def _human_review(t: dict, helpdesk, why: str, signals: dict = None) -> dict:
+def _human_review(t: dict, helpdesk, why: str, now: datetime, signals: dict = None) -> dict:
     """Fail-safe: when unsure, don't guess low. Default to P2 and send to a human."""
     t.update(
         priority="P2",
@@ -94,6 +104,9 @@ def _human_review(t: dict, helpdesk, why: str, signals: dict = None) -> dict:
         department="Triage Desk (Human Review)",
         status="needs_human_review",
         signals=signals,
+        sentiment=signals["sentiment"] if signals else None,
+        sla_first_response_mins=HUMAN_REVIEW_MINS,
+        due_by=(now + timedelta(minutes=HUMAN_REVIEW_MINS)).isoformat(timespec="seconds"),
         reasons=[why, "Defaulted to P2 so it is not buried in the queue"],
         acknowledgement=(f"Hi, we have received your ticket {t['ticket_id']}. A support "
                          f"specialist will review it personally and respond within 2 hours."),
