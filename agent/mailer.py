@@ -1,8 +1,8 @@
 """Real email sending through SMTP (for example Gmail with an App Password).
 
 Credentials are read from Streamlit secrets, never from code:
-    SMTP_USER     = "you@gmail.com"
-    SMTP_PASSWORD = "your 16-character app password"
+    SMTP_USER = "ziroticketpriority@gmail.com"
+    SMTP_PASSWORD = "ziroticketpriority@1234"
     APP_URL       = "https://your-app.streamlit.app"
 If they are missing, the app falls back to the simulated inbox only.
 """
