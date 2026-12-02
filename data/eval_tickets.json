@@ -1,0 +1,322 @@
+[
+  {
+    "id": 1,
+    "message": "I will file a complaint in consumer court if this isn't resolved",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Legal/Compliance",
+    "type": "legal threat"
+  },
+  {
+    "id": 2,
+    "message": "My lawyer will contact you about the data you shared without consent",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Legal/Compliance",
+    "type": "legal threat"
+  },
+  {
+    "id": 3,
+    "message": "Under GDPR I demand you delete all my personal data",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Legal/Compliance",
+    "type": "regulatory"
+  },
+  {
+    "id": 4,
+    "message": "I'm reporting you to the regulator for these hidden fees",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Legal/Compliance",
+    "type": "regulatory"
+  },
+  {
+    "id": 5,
+    "message": "My account was hacked and someone changed my password",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Account",
+    "type": "security"
+  },
+  {
+    "id": 6,
+    "message": "There is a fraud transaction on my card from your company",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Billing",
+    "type": "fraud"
+  },
+  {
+    "id": 7,
+    "message": "Complete outage, none of our users can access the platform",
+    "tier": "Enterprise",
+    "expected_priority": "P1",
+    "expected_category": "Technical",
+    "type": "outage"
+  },
+  {
+    "id": 8,
+    "message": "Production down since morning, API returns 500 for every call",
+    "tier": "Enterprise",
+    "expected_priority": "P1",
+    "expected_category": "Technical",
+    "type": "outage"
+  },
+  {
+    "id": 9,
+    "message": "Someone took money from my account without my permission",
+    "tier": "Standard",
+    "expected_priority": "P1",
+    "expected_category": "Billing",
+    "type": "fraud, no keyword"
+  },
+  {
+    "id": 10,
+    "message": "I was charged twice this month, please refund one payment",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "double charge"
+  },
+  {
+    "id": 11,
+    "message": "Double charged on my credit card for the same order",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "double charge"
+  },
+  {
+    "id": 12,
+    "message": "Payment failed but money was deducted from my bank",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "payment"
+  },
+  {
+    "id": 13,
+    "message": "I cannot login since yesterday, it says invalid password",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Account",
+    "type": "login"
+  },
+  {
+    "id": 14,
+    "message": "I'm locked out of my account after too many attempts",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Account",
+    "type": "login"
+  },
+  {
+    "id": 15,
+    "message": "Worst service ever, I want to cancel my subscription today",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "churn"
+  },
+  {
+    "id": 16,
+    "message": "We are switching to a competitor if this keeps happening",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "General Inquiry",
+    "type": "churn"
+  },
+  {
+    "id": 17,
+    "message": "Refund still not received after 10 days",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "refund"
+  },
+  {
+    "id": 18,
+    "message": "URGENT!!! cannot login and I have a demo in 5 minutes",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Account",
+    "type": "login + urgency"
+  },
+  {
+    "id": 19,
+    "message": "I don't want to sue, I just want my money back",
+    "tier": "Standard",
+    "expected_priority": "P2",
+    "expected_category": "Billing",
+    "type": "negation"
+  },
+  {
+    "id": 20,
+    "message": "The app crashes every time I open the camera",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "bug"
+  },
+  {
+    "id": 21,
+    "message": "Getting an error when I export reports to PDF",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "bug"
+  },
+  {
+    "id": 22,
+    "message": "The website is very slow today",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "performance"
+  },
+  {
+    "id": 23,
+    "message": "Search filter is broken on the orders page",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "bug"
+  },
+  {
+    "id": 24,
+    "message": "There is a bug in the invoice download button",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "bug"
+  },
+  {
+    "id": 25,
+    "message": "Notifications are not working on my Android phone",
+    "tier": "Standard",
+    "expected_priority": "P3",
+    "expected_category": "Technical",
+    "type": "bug"
+  },
+  {
+    "id": 26,
+    "message": "The dashboard is broken and loads blank",
+    "tier": "Enterprise",
+    "expected_priority": "P2",
+    "expected_category": "Technical",
+    "type": "bug + VIP"
+  },
+  {
+    "id": 27,
+    "message": "Sync is slow for our whole team",
+    "tier": "Platinum",
+    "expected_priority": "P2",
+    "expected_category": "Technical",
+    "type": "performance + VIP"
+  },
+  {
+    "id": 28,
+    "message": "What is the status of my order 5521?",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "status"
+  },
+  {
+    "id": 29,
+    "message": "How do I change the language of the app?",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "how-to"
+  },
+  {
+    "id": 30,
+    "message": "Where can I find your pricing for teams?",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "sales question"
+  },
+  {
+    "id": 31,
+    "message": "Feature request: please add dark mode",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "feature request"
+  },
+  {
+    "id": 32,
+    "message": "I have a question about your opening hours",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "question"
+  },
+  {
+    "id": 33,
+    "message": "How do I update my profile picture?",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "Account",
+    "type": "how-to"
+  },
+  {
+    "id": 34,
+    "message": "Can you send me information about the enterprise plan?",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "sales question"
+  },
+  {
+    "id": 35,
+    "message": "Thanks, the issue is resolved now",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "follow-up"
+  },
+  {
+    "id": 36,
+    "message": "This is not urgent, just wondering how to export data",
+    "tier": "Standard",
+    "expected_priority": "P4",
+    "expected_category": "General Inquiry",
+    "type": "negation"
+  },
+  {
+    "id": 37,
+    "message": "hmm",
+    "tier": "Standard",
+    "expected_priority": "REVIEW",
+    "expected_category": "",
+    "type": "too short"
+  },
+  {
+    "id": 38,
+    "message": "?????",
+    "tier": "Standard",
+    "expected_priority": "REVIEW",
+    "expected_category": "",
+    "type": "no text"
+  },
+  {
+    "id": 39,
+    "message": "mera paisa do baar kat gaya",
+    "tier": "Standard",
+    "expected_priority": "REVIEW",
+    "expected_category": "",
+    "type": "non-English"
+  },
+  {
+    "id": 40,
+    "message": "asdfgh qwerty",
+    "tier": "Standard",
+    "expected_priority": "REVIEW",
+    "expected_category": "",
+    "type": "gibberish"
+  }
+]

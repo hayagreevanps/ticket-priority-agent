@@ -225,7 +225,7 @@ button[data-testid="stBaseButton-secondary"] *, .stDownloadButton > button * {co
 .rv-sub {font-size:15px; font-weight:700; color:#111827;}
 .rv-meta {font-size:13px; color:#6b7280; margin-top:4px;}
 .rv-msg {margin:12px 0; padding:12px 14px; background:#f9fafb; border-left:3px solid #9ca3af; border-radius:6px; font-family:Consolas, monospace; font-size:13.5px; color:#1f2937;}
-.st-key-card_rev_list, .st-key-card_rev_done {background:#f3f4f6; border:1px solid #e5e7eb; border-radius:16px; padding:22px 24px;}
+.st-key-card_rev_list, .st-key-card_rev_done, .st-key-card_eval_cm, .st-key-card_eval_miss {background:#f3f4f6; border:1px solid #e5e7eb; border-radius:16px; padding:22px 24px;}
 [data-testid="stTextInput"] input {background:#ffffff !important; color:#1f2937 !important; -webkit-text-fill-color:#1f2937 !important;}
 [data-testid="stTextInput"] div {background-color:#ffffff !important; border-color:#d1d5db !important;}
 </style>
@@ -754,8 +754,76 @@ with tab_analytics:
             bar_chart(pd.Series(["Email" if t.get("channel") == "email" else "Web form" for t in active])
                       .value_counts(), "#374151")
 
+def pct(x: float) -> str:
+    return f"{x * 100:.0f}%"
+
+
+def render_confusion(conf: dict) -> None:
+    labels = list(conf)
+    head = "".join(f"<th>{esc(lbl)}</th>" for lbl in labels)
+    body = ""
+    for exp in labels:
+        cells = ""
+        for pred in labels:
+            n = conf[exp][pred]
+            if exp == pred:
+                style = "background:#dcfce7;color:#15803d;font-weight:700"
+            elif n:
+                style = "background:#fee2e2;color:#b91c1c;font-weight:700"
+            else:
+                style = "color:#d1d5db"
+            cells += f'<td style="text-align:center;{style}">{n}</td>'
+        body += f"<tr><td><b>{esc(exp)}</b></td>{cells}</tr>"
+    html(f'<table class="qt"><tr><th>Expected ↓ / Agent →</th>{head}</tr>{body}</table>')
+
+
+def render_eval_rows(rows: list) -> None:
+    out = ""
+    for r in rows:
+        got_p = pill(r["predicted_priority"]) if r["predicted_priority"] != "REVIEW" else status_pill("needs_human_review")
+        exp_p = pill(r["expected_priority"]) if r["expected_priority"] != "REVIEW" else status_pill("needs_human_review")
+        cat_ok = r["category_ok"] is not False
+        cat = esc(r["predicted_category"]) if cat_ok else (
+            f'<span style="color:#b91c1c">{esc(r["predicted_category"])}</span>'
+            f'<br><small style="color:#9ca3af">expected {esc(r["expected_category"])}</small>')
+        mark = "✓" if r["priority_ok"] and cat_ok else "✗"
+        color = "#16a34a" if mark == "✓" else "#dc2626"
+        out += (f'<tr><td style="color:{color};font-weight:800">{mark}</td><td>{esc(r["message"])}'
+                f'<br><small style="color:#9ca3af">{esc(r["type"])} · {esc(r["tier"])}</small></td>'
+                f'<td>{exp_p}</td><td>{got_p}</td><td>{cat}</td>'
+                f'<td style="font-size:12.5px;color:#6b7280">{fmt_reason(r["reason"])}</td></tr>')
+    html('<table class="qt"><tr><th></th><th>Ticket</th><th>Expected</th><th>Agent</th><th>Category</th>'
+         '<th>Agent reasoning</th></tr>' + out + "</table>")
+
+
 with tab_eval:
-    html('<div class="empty">Coming next: accuracy of the agent on a labeled test set of tickets.</div>')
+    from agent.evaluate import run_evaluation
+    ev = run_evaluation()
+    html(f"""
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      <div class="kpi"><div class="l">Priority accuracy</div><div class="v">{pct(ev["priority_accuracy"])}</div>
+        <div class="s" style="color:#6b7280">exact P1–P4 / review match</div></div>
+      <div class="kpi"><div class="l"><span class="dot" style="background:#dc2626"></span>P1 caught (recall)</div>
+        <div class="v" style="color:#dc2626">{pct(ev["p1_recall"])}</div>
+        <div class="s" style="color:#dc2626">critical tickets not missed</div></div>
+      <div class="kpi"><div class="l">Within one tier</div><div class="v">{pct(ev["within_one_tier"])}</div>
+        <div class="s" style="color:#6b7280">off by at most one level</div></div>
+      <div class="kpi"><div class="l">Category accuracy</div><div class="v">{pct(ev["category_accuracy"])}</div>
+        <div class="s" style="color:#6b7280">right team assigned</div></div>
+    </div>
+    """)
+    with st.container(key="card_eval_cm"):
+        html(f'<div class="card-h">Confusion matrix <small>{ev["n"]} hand-labeled tickets · labels written '
+             f'from the business rules, not from the agent\'s output</small></div>')
+        render_confusion(ev["confusion"])
+    st.write("")
+    misses = [r for r in ev["rows"] if not r["priority_ok"] or r["category_ok"] is False]
+    with st.container(key="card_eval_miss"):
+        html(f'<div class="card-h">Where the agent is wrong <small>{len(misses)} of {ev["n"]} tickets</small></div>')
+        render_eval_rows(misses)
+    st.write("")
+    with st.expander(f"Show all {ev['n']} test tickets"):
+        render_eval_rows(ev["rows"])
 
 
 # =====================================================================
