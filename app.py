@@ -88,7 +88,8 @@ html("""
 <style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {background:#ffffff !important; color:#1f2937 !important;}
 [data-testid="stHeader"] {background:transparent !important;}
-[data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer {display:none !important;}
+footer {visibility:hidden;}
+[data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapseButton"] svg {color:#374151 !important; fill:#374151 !important;}
 .block-container {padding-top:2.2rem !important; padding-bottom:3rem !important; max-width:1320px;}
 [data-testid="stMarkdownContainer"] {color:#1f2937;}
 
@@ -299,41 +300,64 @@ kpi_slot = st.container()  # filled at the end, so numbers include the latest cl
 # =====================================================================
 # Render helpers
 # =====================================================================
-def render_decision(t: dict) -> None:
-    p = t.get("priority", "P4")
-    solid = PCOL.get(p, ("#9ca3af",))[0]
-
+def _subtitle(t: dict) -> str:
     if t["status"] == "merged":
-        sub = f'↳ merged into {esc(t.get("duplicate_of"))}'
-    else:
-        sub = (f'→ {esc(t.get("department"))} · first response within '
-               f'{short_eta(t.get("sla_first_response_mins", 120))}')
+        return f'↳ merged into {esc(t.get("duplicate_of"))}'
+    return (f'→ {esc(t.get("department"))} · first response within '
+            f'{short_eta(t.get("sla_first_response_mins", 120))}')
 
+
+def _chips(t: dict) -> str:
     chips = []
     if t.get("is_vip"):
         chips.append(f'<span class="chip vip">{esc(t.get("customer_tier"))} VIP</span>')
-    chips.append(f'<span class="chip">{"Email" if t.get("channel") == "email" else "Web form"}</span>')
+    channel = "Email" if t.get("channel") == "email" else "Web form"
+    chips.append(f'<span class="chip">{channel}</span>')
     chips.append(f'<span class="chip">{esc(t.get("ticket_id"))}</span>')
     if t["status"] == "merged":
         chips.append('<span class="chip">Duplicate</span>')
     if t["status"] == "needs_human_review":
         chips.append('<span class="chip warn">Needs human review</span>')
+    return "".join(chips)
 
-    sentiment = t.get("sentiment")
+
+def _mood(sentiment: float) -> str:
+    if sentiment <= -0.3:
+        return "negative"
+    if sentiment >= 0.3:
+        return "positive"
+    return "neutral"
+
+
+def _sentiment_meter(sentiment):
+    """Returns (text, color, bar width %) for the sentiment meter."""
     if sentiment is None:
-        s_txt, s_col, s_w = "—", "#9ca3af", 0
-    else:
-        mood = "negative" if sentiment <= -0.3 else "positive" if sentiment >= 0.3 else "neutral"
-        s_col = {"negative": "#ea580c", "positive": "#16a34a", "neutral": "#6b7280"}[mood]
-        s_txt, s_w = f"{sentiment:+.2f} {mood}", int((sentiment + 1) / 2 * 100)
+        return "—", "#9ca3af", 0
+    mood = _mood(sentiment)
+    color = {"negative": "#ea580c", "positive": "#16a34a", "neutral": "#6b7280"}[mood]
+    return f"{sentiment:+.2f} {mood}", color, int((sentiment + 1) / 2 * 100)
 
-    conf = t.get("confidence")
+
+def _confidence_color(conf: float) -> str:
+    if conf >= 0.7:
+        return "#16a34a"
+    if conf >= 0.4:
+        return "#ca8a04"
+    return "#dc2626"
+
+
+def _confidence_meter(conf):
+    """Returns (text, color, bar width %) for the confidence meter."""
     if conf is None:
-        c_txt, c_col, c_w = "—", "#9ca3af", 0
-    else:
-        c_col = "#16a34a" if conf >= 0.7 else "#ca8a04" if conf >= 0.4 else "#dc2626"
-        c_txt, c_w = f"{int(conf * 100)}%", int(conf * 100)
+        return "—", "#9ca3af", 0
+    return f"{int(conf * 100)}%", _confidence_color(conf), int(conf * 100)
 
+
+def render_decision(t: dict) -> None:
+    p = t.get("priority", "P4")
+    solid = PCOL.get(p, ("#9ca3af",))[0]
+    s_txt, s_col, s_w = _sentiment_meter(t.get("sentiment"))
+    c_txt, c_col, c_w = _confidence_meter(t.get("confidence"))
     steps = "".join(f'<div class="step">{fmt_reason(r)}</div>' for r in t.get("reasons", []))
     sent = esc((t.get("received_at") or "")[11:16])
 
@@ -342,8 +366,8 @@ def render_decision(t: dict) -> None:
       <div class="pbig" style="background:{solid}">{esc(p)}</div>
       <div>
         <div class="v-t">{esc(t.get("priority_label", ""))} · {esc(t.get("category", ""))}</div>
-        <div class="v-s">{sub}</div>
-        <div class="chips">{"".join(chips)}</div>
+        <div class="v-s">{_subtitle(t)}</div>
+        <div class="chips">{_chips(t)}</div>
       </div>
     </div>
     <div class="meters">
@@ -410,49 +434,46 @@ tab_triage, tab_queue, tab_outbox, tab_analytics, tab_eval = st.tabs(
 with tab_triage:
     left, right = st.columns([1, 1.15], gap="medium")
 
-    with left:
-        with st.container(key="card_in"):
-            html('<div class="card-h">Incoming ticket</div>')
-            pick = st.selectbox("Load a sample", ["(write your own)"] + [s["name"] for s in SAMPLES])
-            sample = next((s for s in SAMPLES if s["name"] == pick), None)
-            default_raw = sample["raw"] if sample else "From: you@example.com\nTier: Standard\nTime: \nMessage: "
-            default_ch = sample["channel"] if sample else "email"
+    with left, st.container(key="card_in"):
+        html('<div class="card-h">Incoming ticket</div>')
+        pick = st.selectbox("Load a sample", ["(write your own)"] + [s["name"] for s in SAMPLES])
+        sample = next((s for s in SAMPLES if s["name"] == pick), None)
+        default_raw = sample["raw"] if sample else "From: you@example.com\nTier: Standard\nTime: \nMessage: "
+        default_ch = sample["channel"] if sample else "email"
 
-            channel = st.segmented_control(
-                "Channel", ["email", "web_form"], default=default_ch, key=f"ch_{pick}",
-                format_func=lambda c: "Email" if c == "email" else "Web form",
-            ) or "email"
-            raw = st.text_area("Raw ticket", default_raw, height=190, key=f"raw_{pick}")
-            if st.button("Process ticket", type="primary", width="stretch"):
-                st.session_state.last = process(raw, channel, hd)
+        channel = st.segmented_control(
+            "Channel", ["email", "web_form"], default=default_ch, key=f"ch_{pick}",
+            format_func=lambda c: "Email" if c == "email" else "Web form",
+        ) or "email"
+        raw = st.text_area("Raw ticket", default_raw, height=190, key=f"raw_{pick}")
+        if st.button("Process ticket", type="primary", width="stretch"):
+            st.session_state.last = process(raw, channel, hd)
 
-    with right:
-        with st.container(key="card_out"):
-            html('<div class="card-h">Agent decision</div>')
-            if st.session_state.last:
-                render_decision(st.session_state.last)
-            else:
-                html('<div class="empty">Process a ticket to see the agent’s decision here.</div>')
+    with right, st.container(key="card_out"):
+        html('<div class="card-h">Agent decision</div>')
+        if st.session_state.last:
+            render_decision(st.session_state.last)
+        else:
+            html('<div class="empty">Process a ticket to see the agent’s decision here.</div>')
 
     st.write("")
     with st.container(key="card_queue"):
         html('<div class="card-h">Live helpdesk queue <small>sorted by priority &amp; SLA</small></div>')
         render_queue(hd.tickets)
 
-with tab_queue:
-    with st.container(key="card_q2"):
-        html('<div class="card-h">All tickets <small>filter and export</small></div>')
-        f1, f2 = st.columns(2)
-        pf = f1.multiselect("Priority", ["P1", "P2", "P3", "P4"], default=["P1", "P2", "P3", "P4"])
-        sf = f2.multiselect("Status", ["assigned", "merged", "needs_human_review"],
-                            default=["assigned", "merged", "needs_human_review"])
-        render_queue([t for t in hd.tickets if t.get("priority") in pf and t.get("status") in sf])
-        if hd.tickets:
-            st.write("")
-            cols = ["ticket_id", "priority", "category", "department", "status", "channel",
-                    "customer_email", "customer_tier", "timestamp", "due_by", "duplicate_of", "acknowledgement"]
-            csv = pd.DataFrame(hd.tickets).reindex(columns=cols).to_csv(index=False)
-            st.download_button("Download queue as CSV", csv, "ticket_queue.csv", "text/csv")
+with tab_queue, st.container(key="card_q2"):
+    html('<div class="card-h">All tickets <small>filter and export</small></div>')
+    f1, f2 = st.columns(2)
+    pf = f1.multiselect("Priority", ["P1", "P2", "P3", "P4"], default=["P1", "P2", "P3", "P4"])
+    sf = f2.multiselect("Status", ["assigned", "merged", "needs_human_review"],
+                        default=["assigned", "merged", "needs_human_review"])
+    render_queue([t for t in hd.tickets if t.get("priority") in pf and t.get("status") in sf])
+    if hd.tickets:
+        st.write("")
+        cols = ["ticket_id", "priority", "category", "department", "status", "channel",
+                "customer_email", "customer_tier", "timestamp", "due_by", "duplicate_of", "acknowledgement"]
+        csv = pd.DataFrame(hd.tickets).reindex(columns=cols).to_csv(index=False)
+        st.download_button("Download queue as CSV", csv, "ticket_queue.csv", "text/csv")
 
 with tab_outbox:
     if not hd.outbox:
@@ -471,26 +492,22 @@ with tab_analytics:
         html('<div class="empty">Run some tickets to see analytics.</div>')
     else:
         a1, a2 = st.columns(2, gap="medium")
-        with a1:
-            with st.container(key="chart_a"):
-                html('<div class="card-h">Tickets by priority</div>')
-                bar_chart(pd.Series([t["priority"] for t in active]).value_counts()
-                          .reindex(["P1", "P2", "P3", "P4"], fill_value=0), "#4b5563")
-        with a2:
-            with st.container(key="chart_b"):
-                html('<div class="card-h">Tickets by category</div>')
-                bar_chart(pd.Series([t.get("category", "Unclassified") for t in active]).value_counts(), "#9ca3af")
+        with a1, st.container(key="chart_a"):
+            html('<div class="card-h">Tickets by priority</div>')
+            bar_chart(pd.Series([t["priority"] for t in active]).value_counts()
+                      .reindex(["P1", "P2", "P3", "P4"], fill_value=0), "#4b5563")
+        with a2, st.container(key="chart_b"):
+            html('<div class="card-h">Tickets by category</div>')
+            bar_chart(pd.Series([t.get("category", "Unclassified") for t in active]).value_counts(), "#9ca3af")
         st.write("")
         a3, a4 = st.columns(2, gap="medium")
-        with a3:
-            with st.container(key="chart_c"):
-                html('<div class="card-h">Tickets by department</div>')
-                bar_chart(pd.Series([t.get("department") for t in active]).value_counts(), "#6b7280")
-        with a4:
-            with st.container(key="chart_d"):
-                html('<div class="card-h">Tickets by channel</div>')
-                bar_chart(pd.Series(["Email" if t.get("channel") == "email" else "Web form" for t in active])
-                          .value_counts(), "#374151")
+        with a3, st.container(key="chart_c"):
+            html('<div class="card-h">Tickets by department</div>')
+            bar_chart(pd.Series([t.get("department") for t in active]).value_counts(), "#6b7280")
+        with a4, st.container(key="chart_d"):
+            html('<div class="card-h">Tickets by channel</div>')
+            bar_chart(pd.Series(["Email" if t.get("channel") == "email" else "Web form" for t in active])
+                      .value_counts(), "#374151")
 
 with tab_eval:
     html('<div class="empty">Coming next: accuracy of the agent on a labeled test set of tickets.</div>')
