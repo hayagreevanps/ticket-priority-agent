@@ -4,3 +4,4 @@ __pycache__/
 data/queue.json
 data/test_queue.json
 .streamlit/secrets.toml
+.pytest_cache/
