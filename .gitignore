@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+data/queue.json
+data/test_queue.json
+.streamlit/secrets.toml
