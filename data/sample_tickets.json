@@ -1,0 +1,22 @@
+[
+  {"name": "1. Legal threat (P1)", "channel": "email",
+   "raw": "From: rahul.mehta@gmail.com\nTier: Standard\nTime: 2026-12-02T09:00\nMessage: This is the third time I am writing. If my personal data is not deleted as per GDPR, I will take legal action in consumer court."},
+  {"name": "2. Double charge - Standard (P2)", "channel": "email",
+   "raw": "From: sneha@outlook.com\nTier: Standard\nTime: 2026-12-02T09:10\nMessage: I was charged twice for my monthly subscription. Please refund the extra amount."},
+  {"name": "3. Double charge - Enterprise VIP (P1)", "channel": "email",
+   "raw": "From: priya@acmecorp.com\nTier: Enterprise\nTime: 2026-12-02T09:15\nMessage: Our company card was charged twice for the annual plan. Please refund urgently."},
+  {"name": "4. Technical bug (P3)", "channel": "web_form",
+   "raw": "From: arjun@gmail.com\nTier: Standard\nTime: 2026-12-02T09:20\nMessage: The app crashes whenever I try to upload a profile photo from my phone."},
+  {"name": "5. Status query (P4)", "channel": "web_form",
+   "raw": "From: anu@gmail.com\nTier: Standard\nTime: 2026-12-02T09:25\nMessage: Hi, what is the status of my order #4521?"},
+  {"name": "6. Duplicate of #3 via web form", "channel": "web_form",
+   "raw": "From: priya@acmecorp.com\nTier: Enterprise\nTime: 2026-12-02T09:40\nMessage: Hello, we got charged twice for our annual plan, need a refund."},
+  {"name": "7. Angry and urgent (bumped)", "channel": "email",
+   "raw": "From: vikram@yahoo.com\nTier: Standard\nTime: 2026-12-02T09:45\nMessage: THIS IS URGENT!!! The dashboard is not working and I have a client meeting in 10 minutes!!!"},
+  {"name": "8. Sarcasm (sentiment fooled, keywords catch it)", "channel": "email",
+   "raw": "From: meera@gmail.com\nTier: Standard\nTime: 2026-12-02T09:50\nMessage: Great, I got charged twice. Just wonderful."},
+  {"name": "9. Fail-safe: non-English", "channel": "email",
+   "raw": "From: ravi@gmail.com\nTier: Standard\nTime: 2026-12-02T09:55\nMessage: mera paisa do baar kat gaya, jaldi wapas karo"},
+  {"name": "10. Fail-safe: too short", "channel": "web_form",
+   "raw": "From: kiran@gmail.com\nTier: Standard\nTime: 2026-12-02T10:00\nMessage: hmm"}
+]

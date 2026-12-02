@@ -1,0 +1,36 @@
+{
+  "priorities": {
+    "P1": {"label": "Critical", "first_response_mins": 30,   "resolution_hrs": 4},
+    "P2": {"label": "High",     "first_response_mins": 120,  "resolution_hrs": 12},
+    "P3": {"label": "Medium",   "first_response_mins": 480,  "resolution_hrs": 48},
+    "P4": {"label": "Low",      "first_response_mins": 1440, "resolution_hrs": 120}
+  },
+  "departments": {
+    "Legal/Compliance": "Legal & Compliance Team",
+    "Billing": "Billing Operations",
+    "Technical": "Technical Support (L2)",
+    "Account": "Account Management",
+    "General Inquiry": "Tier-1 Support"
+  },
+  "severity_keywords": {
+    "P1": ["lawyer", "legal action", "sue", "lawsuit", "consumer court", "regulator",
+           "gdpr", "data breach", "hacked", "fraud", "unauthorized transaction",
+           "ombudsman", "complete outage", "system down", "production down"],
+    "P2": ["charged twice", "double charge", "double charged", "refund",
+           "cancel my subscription", "switching to", "cannot login", "can't log in",
+           "payment failed", "locked out", "unacceptable", "worst"],
+    "P3": ["bug", "error", "not working", "slow", "crash", "issue", "broken"],
+    "P4": ["how do i", "status", "question", "information", "feature request", "where can i"]
+  },
+  "category_keywords": {
+    "Legal/Compliance": ["lawyer", "legal", "sue", "court", "gdpr", "regulator", "compliance", "ombudsman"],
+    "Billing": ["charge", "invoice", "refund", "payment", "billing", "bill", "subscription", "price"],
+    "Technical": ["error", "bug", "crash", "login", "log in", "down", "slow", "api", "not working", "app"],
+    "Account": ["password", "account", "profile", "email change", "delete my account"],
+    "General Inquiry": []
+  },
+  "vip_tiers": ["Enterprise", "Vip", "Platinum"],
+  "duplicate_window_mins": 60,
+  "duplicate_similarity_threshold": 0.5,
+  "min_confidence_for_auto_route": 0.4
+}

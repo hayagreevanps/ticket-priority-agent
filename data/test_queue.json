@@ -1,0 +1,165 @@
+[
+  {
+    "ticket_id": "TKT-17DB1D",
+    "channel": "email",
+    "customer_email": "priya@acme.com",
+    "customer_tier": "Enterprise",
+    "timestamp": "2026-12-02T10:00:00",
+    "message": "I was charged twice for my subscription this month.",
+    "status": "assigned",
+    "category": "Billing",
+    "priority": "P1",
+    "priority_label": "Critical",
+    "department": "Billing Operations",
+    "is_vip": true,
+    "sentiment": -0.202,
+    "confidence": 1.0,
+    "signals": {
+      "sentiment": -0.202,
+      "sentiment_label": "neutral",
+      "matched_keywords": {
+        "P2": [
+          "charged twice"
+        ]
+      },
+      "urgency_hits": [],
+      "shouting": false,
+      "word_count": 9
+    },
+    "reasons": [
+      "Severity keywords ['charged twice'] -> P2",
+      "Enterprise customer -> elevated one tier to P1"
+    ],
+    "sla_first_response_mins": 30,
+    "acknowledgement": "Hi, thanks for contacting us. Your ticket TKT-17DB1D has been logged as Critical priority (P1) and assigned to our Billing Operations. You can expect a first response within 30 minutes."
+  },
+  {
+    "ticket_id": "TKT-4E98BF",
+    "channel": "web_form",
+    "customer_email": "priya@acme.com",
+    "customer_tier": "Enterprise",
+    "timestamp": "2026-12-02T10:20:00",
+    "message": "Hello, I got charged twice for my subscription!",
+    "status": "merged",
+    "category": "Billing",
+    "duplicate_of": "TKT-17DB1D",
+    "priority": "P1",
+    "department": "Billing Operations",
+    "reasons": [
+      "Duplicate of TKT-17DB1D (same customer, email -> web_form, similarity 0.73)"
+    ],
+    "acknowledgement": "Hi, we have already received your request (TKT-17DB1D) and our team is working on it. We've linked this message to it, so there's no need to resend."
+  },
+  {
+    "ticket_id": "TKT-4FF122",
+    "channel": "email",
+    "customer_email": "rahul@gmail.com",
+    "customer_tier": "Standard",
+    "timestamp": "2026-12-02T11:00:00",
+    "message": "I will take legal action in consumer court if my data is not deleted.",
+    "status": "assigned",
+    "category": "Legal/Compliance",
+    "priority": "P1",
+    "priority_label": "Critical",
+    "department": "Legal & Compliance Team",
+    "is_vip": false,
+    "sentiment": 0.128,
+    "confidence": 1.0,
+    "signals": {
+      "sentiment": 0.128,
+      "sentiment_label": "neutral",
+      "matched_keywords": {
+        "P1": [
+          "legal action",
+          "consumer court"
+        ]
+      },
+      "urgency_hits": [],
+      "shouting": false,
+      "word_count": 14
+    },
+    "reasons": [
+      "Severity keywords ['legal action', 'consumer court'] -> P1"
+    ],
+    "sla_first_response_mins": 30,
+    "acknowledgement": "Hi, thanks for contacting us. Your ticket TKT-4FF122 has been logged as Critical priority (P1) and assigned to our Legal & Compliance Team. You can expect a first response within 30 minutes."
+  },
+  {
+    "ticket_id": "TKT-E70465",
+    "channel": "email",
+    "customer_email": "anu@gmail.com",
+    "customer_tier": "Standard",
+    "timestamp": "2026-12-02T11:05:00",
+    "message": "What is the status of my order?",
+    "status": "assigned",
+    "category": "General Inquiry",
+    "priority": "P4",
+    "priority_label": "Low",
+    "department": "Tier-1 Support",
+    "is_vip": false,
+    "sentiment": 0.0,
+    "confidence": 0.5,
+    "signals": {
+      "sentiment": 0.0,
+      "sentiment_label": "neutral",
+      "matched_keywords": {
+        "P4": [
+          "status"
+        ]
+      },
+      "urgency_hits": [],
+      "shouting": false,
+      "word_count": 7
+    },
+    "reasons": [
+      "Severity keywords ['status'] -> P4"
+    ],
+    "sla_first_response_mins": 1440,
+    "acknowledgement": "Hi, thanks for contacting us. Your ticket TKT-E70465 has been logged as Low priority (P4) and assigned to our Tier-1 Support. You can expect a first response within 24 hours."
+  },
+  {
+    "ticket_id": "TKT-0A99C9",
+    "channel": "web_form",
+    "customer_email": "kiran@gmail.com",
+    "customer_tier": "Standard",
+    "timestamp": "2026-12-02T11:10:00",
+    "message": "hmm",
+    "status": "needs_human_review",
+    "priority": "P2",
+    "priority_label": "High (pending review)",
+    "category": "Unclassified",
+    "department": "Triage Desk (Human Review)",
+    "signals": null,
+    "reasons": [
+      "Message too short to classify",
+      "Defaulted to P2 so it is not buried in the queue"
+    ],
+    "acknowledgement": "Hi, we have received your ticket TKT-0A99C9. A support specialist will review it personally and respond within 2 hours."
+  },
+  {
+    "ticket_id": "TKT-D608AA",
+    "channel": "email",
+    "customer_email": "ravi@gmail.com",
+    "customer_tier": "Standard",
+    "timestamp": "2026-12-02T11:15:00",
+    "message": "mera paisa do baar kat gaya, jaldi wapas karo",
+    "status": "needs_human_review",
+    "category": "General Inquiry",
+    "priority": "P2",
+    "priority_label": "High (pending review)",
+    "department": "Triage Desk (Human Review)",
+    "signals": {
+      "sentiment": 0.0,
+      "sentiment_label": "neutral",
+      "matched_keywords": {},
+      "urgency_hits": [],
+      "shouting": false,
+      "word_count": 9
+    },
+    "reasons": [
+      "Low confidence (0.3) - unclear ticket",
+      "Defaulted to P2 so it is not buried in the queue"
+    ],
+    "acknowledgement": "Hi, we have received your ticket TKT-D608AA. A support specialist will review it personally and respond within 2 hours."
+  }
+]
