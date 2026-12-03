@@ -628,6 +628,8 @@ with tab_triage:
         html('<div class="card-h">Agent decision</div>')
         if st.session_state.last:
             render_decision(st.session_state.last)
+            with st.expander("Updated ticket object (JSON)"):
+                st.json({k: v for k, v in st.session_state.last.items() if k != "signals"})
         else:
             html('<div class="empty">Process a ticket to see the agent’s decision here.</div>')
 
