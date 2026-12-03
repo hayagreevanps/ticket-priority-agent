@@ -1,0 +1,6 @@
+email,tier,channel,timestamp,message
+neha@startup.io,Standard,email,2026-12-02T11:00,"My payment failed three times and I cannot access my plan"
+karthik@bigbank.com,Enterprise,web_form,2026-12-02T11:05,"The API is returning errors for all our requests, production down"
+lakshmi@gmail.com,Standard,email,2026-12-02T11:10,"How do I change my profile picture?"
+dev@shopco.in,Platinum,email,2026-12-02T11:15,"There is a bug in the invoice download button"
+anon@gmail.com,Standard,web_form,2026-12-02T11:20,"ok"

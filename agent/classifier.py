@@ -1,4 +1,4 @@
-from .analyzer import contains
+from .analyzer import found
 
 ORDER = ["P1", "P2", "P3", "P4"]  # P1 = most urgent
 
@@ -9,10 +9,10 @@ def bump(priority: str, levels: int = 1) -> str:
 
 
 def classify_category(message: str, config: dict):
-    """Score each category by keyword hits. Returns (category, confidence)."""
+    """Score each category by keyword hits (negated keywords don't count). Returns (category, confidence)."""
     text = message.lower()
     scores = {
-        cat: sum(contains(text, k) for k in kws)
+        cat: sum(found(text, k) for k in kws)
         for cat, kws in config["category_keywords"].items()
     }
 
